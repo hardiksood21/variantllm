@@ -122,7 +122,7 @@ uvicorn variantllm.api.main:app --reload --port 8000
 If you use **VariantLLM** or its zero-shot scoring engine in your research, please cite our open-access preprint:
 
 > **Sood, H.** (2026). *VariantLLM: An Open-Source Foundation Model Microservice for Zero-Shot Clinical Variant Effect Prediction*. CERN Zenodo.  
-> **DOI:** [10.5281/zenodo.22269466](https://doi.org/10.5281/zenodo.22269466) *(Under peer review at the Journal of Open Source Software)*
+> **DOI:** [10.5281/zenodo.22269466](https://doi.org/10.5281/zenodo.22269466)
 
 ### BibTeX
 ```bibtex
