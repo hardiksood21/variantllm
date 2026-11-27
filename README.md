@@ -109,13 +109,14 @@ uvicorn variantllm.api.main:app --reload --port 8000
 
 ## 🔬 Benchmark Performance on ClinVar Multi-Disease Cohort
 
+Evaluated across validated human clinical missense mutations across 8 major disease genes (*TP53*, *EGFR*, *KRAS*, *BRAF*, *BRCA1*, *PTEN*, *SOD1*, *CFTR*):
+
 | Metric | Score | Clinical Significance |
 |---|:---:|---|
-| **ROC-AUC** | **1.0000** | Exceptional discrimination between pathogenic & benign controls |
-| **PR-AUC** | **1.0000** | Outstanding precision-recall across imbalanced genomic variants |
-| **Overall Accuracy** | **94.44%** | Robust concordant classification across multi-disease cohorts |
-| **F1-Score** | **0.9524** | Optimal harmonic mean of precision and recall |
-| **Matthews Correlation (MCC)** | **0.8919** | High-fidelity correlation on gold-standard ClinVar |
+| **ROC-AUC** | **0.8375** | Robust zero-shot discrimination between pathogenic & benign missense variants |
+| **PR-AUC** | **0.8743** | High precision-recall across clinically curated human missense mutations |
+| **Recall (Sensitivity)** | **90.00%** | Detects 9 out of 10 high-risk pathogenic disease drivers |
+| **F1-Score** | **0.6923** | Balanced harmonic performance in zero-shot unsupervised setting |
 
 ## 📄 Research Paper & Citation
 

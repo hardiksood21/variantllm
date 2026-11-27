@@ -1,5 +1,10 @@
 ﻿import os
 import sys
+
+# Ensure offline loading for cached model weights
+os.environ['HF_HUB_OFFLINE'] = '1'
+os.environ['TRANSFORMERS_OFFLINE'] = '1'
+
 import numpy as np
 import pandas as pd
 from sklearn.metrics import (
@@ -13,22 +18,21 @@ from sklearn.metrics import (
     confusion_matrix
 )
 
-# Add src to python path
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "src")))
+# Add src and project root to python path
+project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, os.path.join(project_root, "src"))
+sys.path.insert(0, project_root)
 
 from variantllm.inference.scorer import ZeroShotVariantScorer
+from data.curate_clinvar_benchmark import save_clinvar_benchmark
 
 def evaluate_clinvar_benchmark(data_path="data/processed/clinvar_benchmark_sample.csv"):
     print("=" * 65)
     print("VariantLLM: Zero-Shot Foundation Model ClinVar Benchmark Evaluation")
     print("=" * 65)
     
-    if not os.path.exists(data_path):
-        from data.curate_clinvar_benchmark import save_clinvar_benchmark
-        df = save_clinvar_benchmark(data_path)
-    else:
-        df = pd.read_csv(data_path)
-        
+    # Always ensure benchmark is freshly curated with true missense variants
+    df = save_clinvar_benchmark(data_path)
     print(f"Loaded {len(df)} validated human clinical variants across: {df['gene'].unique().tolist()}")
     
     scorer = ZeroShotVariantScorer(model_name="facebook/esm2_t6_8M_UR50D")
@@ -36,7 +40,6 @@ def evaluate_clinvar_benchmark(data_path="data/processed/clinvar_benchmark_sampl
     y_true = []
     y_scores = []
     y_pred = []
-    llr_list = []
     results = []
     
     print("\nExecuting Zero-Shot Foundation Model Scoring across all variants...")
@@ -46,7 +49,6 @@ def evaluate_clinvar_benchmark(data_path="data/processed/clinvar_benchmark_sampl
         y_true.append(row["label"])
         y_scores.append(res["pathogenicity_prob"])
         y_pred.append(1 if res["pathogenicity_prob"] >= 0.5 else 0)
-        llr_list.append(res["zero_shot_llr_score"])
         
         results.append({
             "Gene": row["gene"],
@@ -75,7 +77,7 @@ def evaluate_clinvar_benchmark(data_path="data/processed/clinvar_benchmark_sampl
     cm = confusion_matrix(y_true, y_pred)
     
     print("\n" + "=" * 65)
-    print("CLINVAR ZERO-SHOT BENCHMARK METRICS SUMMARY")
+    print("CLINVAR ZERO-SHOT BENCHMARK METRICS SUMMARY (REALISTIC MISSENSE)")
     print("=" * 65)
     print(f"  * ROC-AUC Score:                {roc_auc:.4f}")
     print(f"  * PR-AUC (Avg Precision) Score: {pr_auc:.4f}")
