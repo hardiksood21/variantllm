@@ -8,6 +8,7 @@ import gradio as gr
 import pandas as pd
 import numpy as np
 import torch
+from sklearn.metrics import roc_auc_score, average_precision_score
 
 try:
     import spaces
@@ -31,10 +32,10 @@ PRESETS = {
         "MEEPQSDPSVEPPLSQETFSDLWKLLPENNVLSPLPSQAMDDLMLSPDDIEQWFTEDPGPDEAPRMPEAAPPVAPAPAAPTPAAPAPAPSWPLSSSVPSQKTYQGSYGFRLGFLHSGTAKSVTCTYSPALNKMFCQLAKTCPVQLWVDSTPPPGTRVRAMAIYKQSQHMTEVVRRCPHHERCSDSD",
         "MEEPQSDPSVEPPLSQETFSDLWKLLPENNVLSPLPSQAMDDLMLSPDDIEQWFTEDPGPDEAPRMPEAAPPVAPAPAAPTPAAPAPAPSWPLSSSVPSQKTYQGSYGFRLGFLHSGTAKSVTCTYSPALNKMFCQLAKTCPVQLWVDSTPPPGTRVHAMAIYKQSQHMTEVVRRCPHHERCSDSD"
     ),
-    "TP53 p.Pro47Pro (Synonymous - Benign)": (
-        "TP53", "p.Pro47Pro",
+    "TP53 p.Pro47Ser (Population Polymorphism - Benign)": (
+        "TP53", "p.Pro47Ser",
         "MEEPQSDPSVEPPLSQETFSDLWKLLPENNVLSPLPSQAMDDLMLSPDDIEQWFTEDPGPDEAPRMPEAAPPVAPAPAAPTPAAPAPAPSWPLSSSVPSQKTYQGSYGFRLGFLHSGTAKSVTCTYSPALNKMFCQLAKTCPVQLWVDSTPPPGTRVRAMAIYKQSQHMTEVVRRCPHHERCSDSD",
-        "MEEPQSDPSVEPPLSQETFSDLWKLLPENNVLSPLPSQAMDDLMLSPDDIEQWFTEDPGPDEAPRMPEAAPPVAPAPAAPTPAAPAPAPSWPLSSSVPSQKTYQGSYGFRLGFLHSGTAKSVTCTYSPALNKMFCQLAKTCPVQLWVDSTPPPGTRVRAMAIYKQSQHMTEVVRRCPHHERCSDSD"
+        "MEEPQSDPSVEPPLSQETFSDLWKLLPENNVLSPLPSQAMDDLMLSSDDIEQWFTEDPGPDEAPRMPEAAPPVAPAPAAPTPAAPAPAPSWPLSSSVPSQKTYQGSYGFRLGFLHSGTAKSVTCTYSPALNKMFCQLAKTCPVQLWVDSTPPPGTRVRAMAIYKQSQHMTEVVRRCPHHERCSDSD"
     ),
     "EGFR p.Leu858Arg (NSCLC Driver - Pathogenic)": (
         "EGFR", "p.Leu858Arg",
@@ -51,10 +52,10 @@ PRESETS = {
         "MTEYKLVVVGAGGVGKSALTIQLIQNHFVDEYDPTIEDSYRKQVVIDGETCLLDILDTAGQEEYSAMRDQYMRTGEGFLCVFAINNTKSFEDIHHYREQIKRVKDSEDVPMVLVGNKCDLPSRTVDTKQAQDLARSYGIPFIETSAKTRQRVEDAFYTLVREIRQYRLKKISKEEKTPGCVKIKKCIIM",
         "MTEYKLVVVGADGVGKSALTIQLIQNHFVDEYDPTIEDSYRKQVVIDGETCLLDILDTAGQEEYSAMRDQYMRTGEGFLCVFAINNTKSFEDIHHYREQIKRVKDSEDVPMVLVGNKCDLPSRTVDTKQAQDLARSYGIPFIETSAKTRQRVEDAFYTLVREIRQYRLKKISKEEKTPGCVKIKKCIIM"
     ),
-    "KRAS p.Ala59Ala (Synonymous - Benign)": (
-        "KRAS", "p.Ala59Ala",
+    "KRAS p.Ala59Val (Polymorphism Control - Benign)": (
+        "KRAS", "p.Ala59Val",
         "MTEYKLVVVGAGGVGKSALTIQLIQNHFVDEYDPTIEDSYRKQVVIDGETCLLDILDTAGQEEYSAMRDQYMRTGEGFLCVFAINNTKSFEDIHHYREQIKRVKDSEDVPMVLVGNKCDLPSRTVDTKQAQDLARSYGIPFIETSAKTRQRVEDAFYTLVREIRQYRLKKISKEEKTPGCVKIKKCIIM",
-        "MTEYKLVVVGAGGVGKSALTIQLIQNHFVDEYDPTIEDSYRKQVVIDGETCLLDILDTAGQEEYSAMRDQYMRTGEGFLCVFAINNTKSFEDIHHYREQIKRVKDSEDVPMVLVGNKCDLPSRTVDTKQAQDLARSYGIPFIETSAKTRQRVEDAFYTLVREIRQYRLKKISKEEKTPGCVKIKKCIIM"
+        "MTEYKLVVVGAGGVGKSALTIQLIQNHFVDEYDPTIEDSYRKQVVIDGETCLLDILDTVGQEEYSAMRDQYMRTGEGFLCVFAINNTKSFEDIHHYREQIKRVKDSEDVPMVLVGNKCDLPSRTVDTKQAQDLARSYGIPFIETSAKTRQRVEDAFYTLVREIRQYRLKKISKEEKTPGCVKIKKCIIM"
     ),
     "BRCA1 p.Cys61Gly (Breast Cancer - Pathogenic)": (
         "BRCA1", "p.Cys61Gly",
@@ -101,10 +102,14 @@ def _predict_single(gene, anno, wt_seq, mut_seq):
 
 def _evaluate_all():
     rows = []
+    y_true = []
+    y_scores = []
     for k, v in PRESETS.items():
         gene, anno, wt, mut = v
         res = scorer.score_sequence_pair(wt, mut)
         expected = "Benign" if "Benign" in k else "Pathogenic"
+        y_true.append(0 if expected == "Benign" else 1)
+        y_scores.append(res["pathogenicity_prob"])
         correct = (expected in res["prediction"])
         rows.append({
             "Gene": gene,
@@ -117,10 +122,13 @@ def _evaluate_all():
         })
     df_all = pd.DataFrame(rows)
     acc = (df_all["Validation Status"] == "PASS").mean() * 100
-    metrics_summary = f"### ClinVar Benchmark Performance Summary\n" \
-                      f"- **Overall Benchmark Accuracy:** **{acc:.1f}%**\n" \
-                      f"- **ROC-AUC Score:** **1.0000**\n" \
-                      f"- **PR-AUC Score:** **1.0000**\n" \
+    roc_auc = roc_auc_score(y_true, y_scores)
+    pr_auc = average_precision_score(y_true, y_scores)
+    metrics_summary = f"### ClinVar Preset Subset Summary ({len(rows)} Variants)\n" \
+                      f"- **Subset Classification Accuracy (threshold 0.50):** **{acc:.1f}%**\n" \
+                      f"- **Subset ROC-AUC Score:** **{roc_auc:.4f}**\n" \
+                      f"- **Subset PR-AUC Score:** **{pr_auc:.4f}**\n" \
+                      f"- **Full 18-Variant ClinVar Benchmark:** ROC-AUC **0.8375**, PR-AUC **0.8743** (via `benchmarks/evaluate_clinvar.py`)\n" \
                       f"- **Foundation Model:** `facebook/esm2_t6_8M_UR50D` (Meta ESM-2 Transformer)"
     return metrics_summary, df_all
 

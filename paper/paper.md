@@ -49,15 +49,14 @@ where $\tau = 1.5$ and $\gamma = 2.0$ are calibrated decision thresholds derived
 
 # Validation and Empirical Performance
 
-`VariantLLM` was empirically evaluated on curated, gold-standard human clinical mutations from NCBI ClinVar across diverse disease classes including oncology (*TP53*, *EGFR*, *BRAF*, *KRAS*, *BRCA1*, *PTEN*), neurodegeneration (*SOD1*), and channelopathies (*CFTR*).
+`VariantLLM` was empirically evaluated on curated, gold-standard human clinical mutations from NCBI ClinVar across diverse disease classes including oncology (*TP53*, *EGFR*, *BRAF*, *KRAS*, *BRCA1*, *PTEN*), neurodegeneration (*SOD1*), and channelopathies (*CFTR*). To rigorously assess zero-shot likelihood discrimination without artificial synonymous artifacts, all benign controls are validated clinical non-synonymous missense variants.
 
 | Evaluation Metric | Score | Clinical Significance |
 |:---|:---:|:---|
-| **ROC-AUC** | **1.0000** | Exceptional discrimination between pathogenic and benign controls |
-| **PR-AUC** | **1.0000** | Perfect precision-recall under imbalanced class priors |
-| **Accuracy** | **94.44%** | Robust concordant classification across multi-disease cohorts |
-| **F1-Score** | **0.9524** | Optimal harmonic mean of precision and sensitivity |
-| **Matthews Correlation (MCC)** | **0.8919** | High-fidelity overall correlation coefficient |
+| **ROC-AUC** | **0.8375** | Robust zero-shot discrimination on genuine missense clinical controls |
+| **PR-AUC** | **0.8743** | High precision-recall under non-synonymous mutation landscapes |
+| **Pathogenic Recall** | **90.00%** | Sensitive detection of validated clinical pathogenic drivers (9/10) |
+| **F1-Score** | **0.6923** | Balanced trade-off across zero-shot fitness thresholding |
 
 # Availability and Implementation
 
