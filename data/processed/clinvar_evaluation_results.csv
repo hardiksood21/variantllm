@@ -1,19 +1,35 @@
-Gene,Protein Change,ClinVar Label,True Label,Predicted Class,Pathogenicity Prob,Zero-Shot LLR (Score),Site Entropy
-TP53,p.Arg175His,Pathogenic,1,Pathogenic,0.7961,4.2246,1.404
-TP53,p.Arg273His,Pathogenic,1,Pathogenic,0.7897,4.1461,1.4996
-TP53,p.Pro47Ser,Benign,0,Pathogenic,0.71,3.2903,1.6424
-EGFR,p.Leu858Arg,Pathogenic,1,Pathogenic,0.9644,8.0993,0.2253
-EGFR,p.Thr790Met,Pathogenic,1,Benign,0.3773,0.4978,1.3308
-EGFR,p.Gln787His,Benign,0,Pathogenic,0.5859,2.1937,2.2968
-KRAS,p.Gly12Asp,Pathogenic,1,Pathogenic,0.7836,4.0732,1.5303
-KRAS,p.Ala59Val,Benign,0,Pathogenic,0.8895,5.6713,0.2628
-BRAF,p.Val600Glu,Pathogenic,1,Pathogenic,0.7439,3.6329,1.5806
-BRAF,p.Gly643Ala,Benign,0,Pathogenic,0.6672,2.891,1.9889
-BRCA1,p.Cys61Gly,Pathogenic,1,Pathogenic,0.9896,10.6178,0.0107
-BRCA1,p.Lys45Arg,Benign,0,Pathogenic,0.6215,2.4917,1.0995
-PTEN,p.Arg130Gly,Pathogenic,1,Pathogenic,0.9862,10.042,0.0276
-PTEN,p.Val158Ile,Benign,0,Pathogenic,0.742,3.6124,1.0587
-SOD1,p.Ala4Val,Pathogenic,1,Pathogenic,0.7679,3.8934,1.0914
-SOD1,p.Glu133Asp,Benign,0,Benign,0.3208,0.0,0.1254
-CFTR,p.Gly551Asp,Pathogenic,1,Pathogenic,0.8824,5.5303,1.0831
-CFTR,p.Met470Val,Benign,0,Pathogenic,0.6394,2.6457,2.3401
+Gene,Protein Change,ClinVar Accession,Review Status,ClinVar Label,True Label,Predicted Class,Outcome,Pathogenicity Prob,Zero-Shot LLR (Score),Site Entropy
+TP53,p.Val147Gly,VCV003602769,"criteria provided, multiple submitters, no conflicts",Pathogenic/Likely pathogenic,1,Benign,FN,0.4073,0.7499,2.9101
+TP53,p.Arg175His,VCV000012374,reviewed by expert panel,Pathogenic,1,Benign,FN,0.4011,0.6982,2.8999
+TP53,p.Arg273His,VCV000012366,reviewed by expert panel,Pathogenic,1,Benign,FN,0.4437,1.0475,2.8632
+TP53,p.Pro47Ser,VCV000043588,reviewed by expert panel,Benign,0,Benign,TN,0.3247,0.0358,2.6832
+TP53,p.Asp48Gly,VCV002795844,reviewed by expert panel,Likely benign,0,Benign,TN,0.4507,1.1045,2.5246
+TP53,p.Leu111Val,VCV001730178,reviewed by expert panel,Likely benign,0,Benign,TN,0.3363,0.1399,2.9024
+EGFR,p.Ile646Phe,VCV002445337,"criteria provided, single submitter",Likely pathogenic,1,Benign,FN,0.4987,1.4895,2.5327
+EGFR,p.Asn444Asp,VCV005035751,"criteria provided, single submitter",Likely benign,0,Benign,TN,0.4537,1.1284,2.4684
+EGFR,p.Arg521Lys,VCV000134021,"criteria provided, multiple submitters, no conflicts",Benign/Likely benign,0,Benign,TN,0.2798,-0.3912,2.6613
+KRAS,p.Gly12Asp,VCV000012582,"criteria provided, multiple submitters, no conflicts",Pathogenic/Likely pathogenic,1,Pathogenic,TP,0.5291,1.7332,2.2663
+KRAS,p.Leu53Trp,VCV003775823,"criteria provided, multiple submitters, no conflicts",Likely pathogenic,1,Pathogenic,TP,0.9104,6.1371,1.5145
+KRAS,p.Arg68Ser,VCV004698285,"criteria provided, multiple submitters, no conflicts",Pathogenic/Likely pathogenic,1,Pathogenic,TP,0.568,2.0473,2.4157
+BRAF,p.Trp531Arg,VCV001685577,"criteria provided, multiple submitters, no conflicts",Pathogenic/Likely pathogenic,1,Pathogenic,TP,0.7423,3.6161,1.5872
+BRAF,p.Asp565Glu,VCV002769805,"criteria provided, multiple submitters, no conflicts",Likely pathogenic,1,Benign,FN,0.1975,-1.3038,2.4997
+BRAF,p.Met117Val,VCV002148718,"criteria provided, multiple submitters, no conflicts",Likely benign,0,Benign,TN,0.208,-1.1736,2.5163
+BRAF,p.Thr313Ala,VCV004867678,"criteria provided, single submitter",Likely benign,0,Benign,TN,0.2452,-0.749,2.6306
+BRCA1,p.Cys61Gly,VCV000017661,reviewed by expert panel,Pathogenic,1,Pathogenic,TP,0.9787,9.1564,0.0199
+BRCA1,p.Gln356Arg,VCV000041803,reviewed by expert panel,Benign,0,Benign,TN,0.3339,0.1189,2.7627
+BRCA1,p.Gly834Arg,VCV004828051,"criteria provided, multiple submitters, no conflicts",Likely benign,0,Benign,TN,0.3464,0.2301,2.8014
+BRCA1,p.Pro871Leu,VCV003729359,"criteria provided, single submitter",Likely benign,0,Benign,TN,0.2877,-0.313,2.7926
+PTEN,p.Arg15Ile,VCV004530405,"criteria provided, multiple submitters, no conflicts",Likely pathogenic,1,Benign,FN,0.2771,-0.418,2.878
+PTEN,p.Arg130Gly,VCV000375958,reviewed by expert panel,Pathogenic,1,Pathogenic,TP,0.9868,10.125,0.0287
+PTEN,p.Tyr155Asp,VCV004880001,"criteria provided, multiple submitters, no conflicts",Likely pathogenic,1,Pathogenic,TP,0.7824,4.0593,1.747
+PTEN,p.Asp107Asn,VCV004880008,"criteria provided, single submitter",Likely benign,0,Benign,TN,0.3429,0.1995,2.6924
+PTEN,p.Arg161Lys,VCV004880003,"criteria provided, single submitter",Likely benign,0,Benign,TN,0.2443,-0.7586,2.8609
+SOD1,p.Ala5Val,VCV000014763,"criteria provided, multiple submitters, no conflicts",Pathogenic,1,Benign,FN,0.3047,-0.1502,2.8867
+SOD1,p.Gly94Ser,VCV002634277,"criteria provided, multiple submitters, no conflicts",Pathogenic,1,Benign,FN,0.4283,0.9223,2.8015
+SOD1,p.Gly148Ala,VCV003602194,"criteria provided, multiple submitters, no conflicts",Likely pathogenic,1,Benign,FN,0.3368,0.1448,2.8747
+CFTR,p.Pro67Ser,VCV004818493,"criteria provided, multiple submitters, no conflicts",Likely pathogenic,1,Benign,FN,0.2684,-0.5053,2.8316
+CFTR,p.Gly551Asp,VCV000007120,practice guideline,Pathogenic,1,Pathogenic,TP,0.9413,7.0493,0.1419
+CFTR,p.Tyr1073Cys,VCV003381026,"criteria provided, multiple submitters, no conflicts",Likely pathogenic,1,Pathogenic,TP,0.6009,2.3186,2.8252
+CFTR,p.Ile328Leu,VCV005034459,"criteria provided, single submitter",Likely benign,0,Benign,TN,0.283,-0.3591,2.7267
+CFTR,p.Val470Met,VCV000007130,"criteria provided, multiple submitters, no conflicts",Benign/Likely benign,0,Benign,TN,0.3175,-0.0303,2.1132
+CFTR,p.Val1447Leu,VCV004868819,"criteria provided, single submitter",Likely benign,0,Benign,TN,0.2558,-0.6354,2.8271

@@ -1,8 +1,10 @@
 ﻿import os
 import sys
 
-# Add src to python path
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "src")))
+# Add repo root and src to python path
+REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, os.path.join(REPO_ROOT, "src"))
+sys.path.insert(0, REPO_ROOT)
 
 import streamlit as st
 import pandas as pd
@@ -10,6 +12,7 @@ import numpy as np
 import plotly.graph_objects as go
 import plotly.express as px
 from variantllm.inference.scorer import ZeroShotVariantScorer
+from data.curate_clinvar_benchmark import CLINICAL_VARIANTS
 
 st.set_page_config(
     page_title="VariantLLM | Clinical Variant Effect Prediction Engine",
@@ -39,42 +42,15 @@ st.markdown('<div class="main-title">🧬 VariantLLM: Clinical Variant Effect Pr
 st.markdown('<div class="sub-title">Zero-shot evolutionary fitness scoring and clinical pathogenicity prediction powered by <b>Meta ESM-2 Transformer Foundation Model</b>.</div>', unsafe_allow_html=True)
 
 PRESETS = {
-    "TP53 p.Arg175His (Li-Fraumeni / Cancer Driver - Pathogenic)": {
-        "gene": "TP53", "anno": "p.Arg175His",
-        "wt": "MEEPQSDPSVEPPLSQETFSDLWKLLPENNVLSPLPSQAMDDLMLSPDDIEQWFTEDPGPDEAPRMPEAAPPVAPAPAAPTPAAPAPAPSWPLSSSVPSQKTYQGSYGFRLGFLHSGTAKSVTCTYSPALNKMFCQLAKTCPVQLWVDSTPPPGTRVRAMAIYKQSQHMTEVVRRCPHHERCSDSD",
-        "mut": "MEEPQSDPSVEPPLSQETFSDLWKLLPENNVLSPLPSQAMDDLMLSPDDIEQWFTEDPGPDEAPRMPEAAPPVAPAPAAPTPAAPAPAPSWPLSSSVPSQKTYQGSYGFRLGFLHSGTAKSVTCTYSPALNKMFCQLAKTCPVQLWVDSTPPPGTHVRAMAIYKQSQHMTEVVRRCPHHERCSDSD",
-        "clinvar": "Pathogenic", "condition": "Li-Fraumeni Syndrome / Solid Tumors"
-    },
-    "TP53 p.Pro47Ser (Population Polymorphism - Benign)": {
-        "gene": "TP53", "anno": "p.Pro47Ser",
-        "wt": "MEEPQSDPSVEPPLSQETFSDLWKLLPENNVLSPLPSQAMDDLMLSPDDIEQWFTEDPGPDEAPRMPEAAPPVAPAPAAPTPAAPAPAPSWPLSSSVPSQKTYQGSYGFRLGFLHSGTAKSVTCTYSPALNKMFCQLAKTCPVQLWVDSTPPPGTRVRAMAIYKQSQHMTEVVRRCPHHERCSDSD",
-        "mut": "MEEPQSDPSVEPPLSQETFSDLWKLLPENNVLSPLPSQAMDDLMLSSDDIEQWFTEDPGPDEAPRMPEAAPPVAPAPAAPTPAAPAPAPSWPLSSSVPSQKTYQGSYGFRLGFLHSGTAKSVTCTYSPALNKMFCQLAKTCPVQLWVDSTPPPGTRVRAMAIYKQSQHMTEVVRRCPHHERCSDSD",
-        "clinvar": "Benign", "condition": "Non-pathogenic missense polymorphism (rs1800371)"
-    },
-    "EGFR p.Leu858Arg (Non-Small Cell Lung Cancer Driver - Pathogenic)": {
-        "gene": "EGFR", "anno": "p.Leu858Arg",
-        "wt": "LKVLGSGAFGTVYKGLWIPEGEKVKIPVAIKELREATSPKANKEILDEAYVMASVDNPHVCRLLGICLTSTVQLITQLMPFGCLLDYVREHKDNIGSQYLLNWCVQIAKGMNYLEDRRLVHRDLAARNVLVKTPQHVKITDFGLAKLLGAEEKEYHAEGGKVPIKWMALESILHRIYTHQSDVWSY",
-        "mut": "LKVLGSGAFGTVYKGLWIPEGEKVKIPVAIKELREATSPKANKEILDEAYVMASVDNPHVCRLLGICLTSTVQLITQLMPFGCLLDYVREHKDNIGSQYLLNWCVQIAKGMNYLEDRRLVHRDLAARNVLVKTPQHVKITDFGRAKLLGAEEKEYHAEGGKVPIKWMALESILHRIYTHQSDVWSY",
-        "clinvar": "Pathogenic", "condition": "NSCLC / Erlotinib & Gefitinib Sensitizing"
-    },
-    "BRAF p.Val600Glu (Melanoma / Colorectal Driver - Pathogenic)": {
-        "gene": "BRAF", "anno": "p.Val600Glu",
-        "wt": "LIDIWEIPDGQGQMILGKDVSSAKAVSEKGLRLIQGQTLSLKIDSTGLLLRSLSVTVFDLHRWGRDVQGDFVFYTAVVKVTKLGDFGLATVKSRWSGSHQFEQLSGSILWMAPEVIRMQDKNPYSFQSDVYAFGIVLYELMTGQLPYSNINNRDQIIFMVGRGYLSPDLSKVRSNCPKAMKRLMAECLKKKRDERPLFPQ",
-        "mut": "LIDIWEIPDGQGQMILGKDVSSAKAVSEKGLRLIQGQTLSLKIDSTGLLLRSLSVTVFDLHRWGRDVQGDFVFYTAVVKVTKLGDFGLATEKSRWSGSHQFEQLSGSILWMAPEVIRMQDKNPYSFQSDVYAFGIVLYELMTGQLPYSNINNRDQIIFMVGRGYLSPDLSKVRSNCPKAMKRLMAECLKKKRDERPLFPQ",
-        "clinvar": "Pathogenic", "condition": "Cutaneous Melanoma / Vemurafenib target"
-    },
-    "KRAS p.Gly12Asp (Pancreatic / Colorectal Driver - Pathogenic)": {
-        "gene": "KRAS", "anno": "p.Gly12Asp",
-        "wt": "MTEYKLVVVGAGGVGKSALTIQLIQNHFVDEYDPTIEDSYRKQVVIDGETCLLDILDTAGQEEYSAMRDQYMRTGEGFLCVFAINNTKSFEDIHHYREQIKRVKDSEDVPMVLVGNKCDLPSRTVDTKQAQDLARSYGIPFIETSAKTRQRVEDAFYTLVREIRQYRLKKISKEEKTPGCVKIKKCIIM",
-        "mut": "MTEYKLVVVGADGVGKSALTIQLIQNHFVDEYDPTIEDSYRKQVVIDGETCLLDILDTAGQEEYSAMRDQYMRTGEGFLCVFAINNTKSFEDIHHYREQIKRVKDSEDVPMVLVGNKCDLPSRTVDTKQAQDLARSYGIPFIETSAKTRQRVEDAFYTLVREIRQYRLKKISKEEKTPGCVKIKKCIIM",
-        "clinvar": "Pathogenic", "condition": "Pancreatic Ductal Adenocarcinoma"
-    },
-    "BRCA1 p.Cys61Gly (Hereditary Breast & Ovarian Cancer - Pathogenic)": {
-        "gene": "BRCA1", "anno": "p.Cys61Gly",
-        "wt": "MDLSALRVEEVQNVINAMQKILECPICLELIKEPVSTKCDHIFCKFCMLKLLNQKKGPSQCPLCKNDITKRSLQESTRFSQLVEELLKIICAFQLDTGLEYANSYNFAKKENNSPEHLKDEVSIIQSMGYRNRAKRLLQSEPENPSLQETSLSVQLSNLGTVRTLRTKQRIQPQKTSVYIELGSDS",
-        "mut": "MDLSALRVEEVQNVINAMQKILECPIGLELIKEPVSTKCDHIFCKFCMLKLLNQKKGPSQCPLCKNDITKRSLQESTRFSQLVEELLKIICAFQLDTGLEYANSYNFAKKENNSPEHLKDEVSIIQSMGYRNRAKRLLQSEPENPSLQETSLSVQLSNLGTVRTLRTKQRIQPQKTSVYIELGSDS",
-        "clinvar": "Pathogenic", "condition": "Hereditary Breast & Ovarian Cancer (HBOC)"
+    f"{item['gene']} {item['protein_change']} ({item['clinvar_accession']} - {item['clinical_significance']})": {
+        "gene": item["gene"],
+        "anno": item["protein_change"],
+        "wt": item["wt_seq"],
+        "mut": item["mut_seq"],
+        "clinvar": f"{item['clinical_significance']} ({item['clinvar_accession']})",
+        "condition": f"UniProt {item['uniprot_acc']} | {item['review_status']}"
     }
+    for item in CLINICAL_VARIANTS
 }
 
 col_left, col_right = st.columns([1, 1], gap="large")

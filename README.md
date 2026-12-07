@@ -7,20 +7,20 @@
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.22269466.svg)](https://doi.org/10.5281/zenodo.22269466)
 [![Hugging Face Space](https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-Spaces-yellow)](https://huggingface.co/spaces/hardiksood21/variantllm)
 
-An open-source, production-grade genomic foundation AI software system designed to predict the pathogenicity, functional consequence, and zero-shot evolutionary fitness scores of human genetic mutations and single-nucleotide variants (SNVs) powered by **Meta's ESM-2 Foundation Model**.
+An open-source genomic foundation AI software package designed to estimate the pathogenicity, functional consequence, and zero-shot masked-marginal evolutionary fitness scores of human missense variants powered by **Meta's ESM-2 Protein Language Model** (`facebook/esm2_t6_8M_UR50D`). *(For research use only.)*
 
-Developed by **Hardik Sood** (Indian Institute of Technology (BHU), Varanasi).
+Developed by **Hardik Sood**.
 
 ---
 
 ## 🌟 Key Engineering Features
 
-1. **Meta ESM-2 Transformer Foundation Backbone**: Directly integrates `facebook/esm2_t6_8M_UR50D` for contextual protein and genomic representation learning.
-2. **Zero-Shot Evolutionary Fitness Delta-Scoring**: Computes masked-marginal Log-Likelihood Ratio (LLR) scoring:
-   $$\Delta \text{Score} = \log P(\text{Wildtype Residue} \mid \text{Context}) - \log P(\text{Mutant Residue} \mid \text{Context})$$
-   Quantifying sequence disruption without requiring supervised task-specific fine-tuning (aligned with *Meta ESM1v* and *DeepMind AlphaMissense* methodologies).
-3. **Production FastAPI Microservice**: High-throughput REST API with automated validation schemas for downstream clinical pipelines.
-4. **Interactive Web Dashboard**: Native Gradio and Streamlit interfaces with sequence mismatch mapping, risk meters, residue entropy indicators, and preset clinical mutations (*TP53*, *BRCA1*, *EGFR*, *BRAF*, *KRAS*).
+1. **Meta ESM-2 Transformer Foundation Backbone**: Directly integrates `facebook/esm2_t6_8M_UR50D` with centered 1,022-residue windowing for long human proteins.
+2. **Zero-Shot Masked-Marginal Evolutionary Scoring**: Explicitly masks the mutated coordinate $i$ and computes:
+   $$\Delta \text{LLR} = \log P(x_i = \text{wt} \mid X_{-i}) - \log P(x_i = \text{mut} \mid X_{-i})$$
+   Quantifying evolutionary sequence disruption without task-specific supervised training (following *ESM-1v*, Meier et al., 2021).
+3. **FastAPI REST Microservice**: Synchronous REST API with Pydantic request/response schemas.
+4. **Interactive Web Dashboards**: Hosted Gradio interface on Hugging Face Spaces (ZeroGPU-compatible) and a separate Streamlit app for local/Docker use, preloaded with 34 ClinVar-verified variants across 8 genes (*TP53*, *EGFR*, *KRAS*, *BRAF*, *BRCA1*, *PTEN*, *SOD1*, *CFTR*).
 5. **Automated CI/CD**: Complete unit test suite with `pytest` and GitHub Actions workflow.
 
 ---
@@ -41,7 +41,7 @@ variantllm/
 │   ├── processed/
 │   │   ├── clinvar_benchmark_sample.csv  # Curated ClinVar clinical benchmark
 │   │   └── clinvar_evaluation_results.csv# Live benchmark metrics
-│   └── curate_clinvar_benchmark.py       # Gold-standard ClinVar curator
+│   └── curate_clinvar_benchmark.py       # Verified ClinVar benchmark curator
 ├── notebooks/
 │   └── train_benchmark.py                # Benchmark training pipeline
 ├── src/
@@ -109,14 +109,16 @@ uvicorn variantllm.api.main:app --reload --port 8000
 
 ## 🔬 Benchmark Performance on ClinVar Multi-Disease Cohort
 
-Evaluated across validated human clinical missense mutations across 8 major disease genes (*TP53*, *EGFR*, *KRAS*, *BRAF*, *BRCA1*, *PTEN*, *SOD1*, *CFTR*):
+Evaluated with true `<mask>` masked-marginal scoring across **34 verified NCBI ClinVar germline missense variants** (19 Pathogenic/Likely pathogenic and 15 Benign/Likely benign) mapped to canonical reviewed human UniProt sequences across 8 genes (*TP53*, *EGFR*, *KRAS*, *BRAF*, *BRCA1*, *PTEN*, *SOD1*, *CFTR*):
 
-| Metric | Score | Clinical Significance |
+| Metric | Score | Notes |
 |---|:---:|---|
-| **ROC-AUC** | **0.8375** | Robust zero-shot discrimination between pathogenic & benign missense variants |
-| **PR-AUC** | **0.8743** | High precision-recall across clinically curated human missense mutations |
-| **Recall (Sensitivity)** | **90.00%** | Detects 9 out of 10 high-risk pathogenic disease drivers |
-| **F1-Score** | **0.6923** | Balanced harmonic performance in zero-shot unsupervised setting |
+| **ROC-AUC** | **0.8000** | 95% bootstrap CI: `[0.6286, 0.9439]` (2,000 resamples) |
+| **PR-AUC** | **0.8783** | 95% bootstrap CI: `[0.7436, 0.9670]` |
+| **At default `ΔLLR >= 1.5`** | **70.59% Acc** | Specificity `100.00%` (15/15), Precision `100.00%` (9/9), Recall `47.37%` (9/19), F1 `0.6429`, MCC `0.5331` |
+| **At `ΔLLR >= 0.0` (sensitivity check)** | **67.65% Acc** | Recall `78.95%` (15/19), Specificity `53.33%` (8/15), Precision `68.18%`, F1 `0.7317`, MCC `0.3354` |
+
+> *Research use only. Not validated for clinical diagnosis or patient care.*
 
 ## 📄 Research Paper & Citation
 

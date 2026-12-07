@@ -5,17 +5,16 @@
 \usepackage{amsmath,amssymb,amsfonts}
 \usepackage{graphicx}
 \usepackage{booktabs}
-\usepackage{hyperref}
 \usepackage{cite}
 \usepackage{microtype}
 \usepackage{color}
-\usepackage{authblk}
+\usepackage{hyperref}
 
 \hypersetup{
     colorlinks=true,
     linkcolor=blue,
-    filecolor=magenta,      
-    urlcolor=cyan,
+    filecolor=blue,
+    urlcolor=blue,
     citecolor=blue,
 }
 
@@ -30,104 +29,134 @@
 \maketitle
 
 \begin{abstract}
-Accurate functional interpretation of missense single-nucleotide variants (SNVs) remains a foundational challenge in precision oncology and clinical genomics. Existing computational predictors predominantly rely on supervised architectures trained on historical clinical databases, rendering them susceptible to circularity bias and data leakage. Here, we introduce \textbf{VariantLLM}, a lightweight, production-grade genomic foundation artificial intelligence system engineered for zero-shot clinical variant effect prediction. Powered by Meta AI's evolutionary transformer foundation model (ESM-2), VariantLLM quantifies the disruption of intrinsic biophysical constraints across phylogenetic space via masked-marginal Log-Likelihood Ratio ($\Delta\text{LLR}$) scoring without requiring task-specific supervised training. We provide a modular PyTorch package, high-throughput FastAPI REST microservices, automated CI/CD pipelines, and an interactive cloud web deployment. On a curated benchmark of validated human clinical mutations from NCBI ClinVar evaluated against genuine non-synonymous missense controls across oncology, neurodegeneration, and channelopathies, VariantLLM achieves competitive zero-shot discriminatory power ($\text{ROC-AUC} = 0.8375$, $\text{PR-AUC} = 0.8743$, $\text{Recall} = 90.00\%$, $\text{F1} = 0.6923$). VariantLLM is open-sourced under the MIT License at \url{https://github.com/hardiksood21/variantllm}, with an interactive deployment available at \url{https://huggingface.co/spaces/hardiksood21/variantllm}.
+Accurate functional interpretation of missense single-nucleotide variants (SNVs) remains a foundational challenge in precision oncology and clinical genomics. Existing computational predictors predominantly rely on supervised architectures trained on historical clinical databases, rendering them susceptible to circularity bias and label leakage. Here, we introduce \textbf{VariantLLM}, a lightweight, open-source genomic foundation software system engineered for zero-shot clinical variant effect prediction. Powered by Meta AI's evolutionary transformer foundation model (ESM-2, 8M parameters), VariantLLM quantifies evolutionary constraint via masked-marginal Log-Likelihood Ratio ($\Delta\text{LLR}$) scoring without task-specific supervised training. We provide a modular PyTorch package, a FastAPI REST microservice, automated CI/CD workflows, and interactive web interfaces. Evaluated on 34 verified NCBI ClinVar missense variants (19 pathogenic/likely pathogenic and 15 benign/likely benign) spanning 8 disease-associated human genes, VariantLLM achieves informative continuous ranking ($\text{ROC-AUC} = 0.8000$, 95\% CI $[0.6286, 0.9439]$; $\text{PR-AUC} = 0.8783$, 95\% CI $[0.7436, 0.9670]$). At the fixed default threshold ($\Delta\text{LLR} \ge 1.5$), it yields 100.00\% specificity (15/15) and 100.00\% precision (9/9) with conservative recall (47.37\%, 9/19; accuracy 70.59\%, $\text{F1} = 0.6429$, $\text{MCC} = 0.5331$), whereas a zero-centered threshold ($\Delta\text{LLR} \ge 0.0$) raises recall to 78.95\% at 53.33\% specificity (accuracy 67.65\%, $\text{F1} = 0.7317$, $\text{MCC} = 0.3354$). VariantLLM is intended for research use only and is open-sourced under the MIT License at \url{https://github.com/hardiksood21/variantllm}, with an interactive Gradio deployment at \url{https://huggingface.co/spaces/hardiksood21/variantllm}.
 \end{abstract}
 
 \section{Introduction}
-Massively parallel next-generation sequencing (NGS) has identified millions of non-synonymous single-nucleotide variants (SNVs) across the human genome. However, the majority of discovered mutations remain classified as Variants of Uncertain Significance (VUS), severely limiting their actionable utility in clinical diagnostics and targeted therapeutic selection \cite{landrum2018}. While high-throughput deep mutational scanning (DMS) assays provide functional measurements in vitro, experimental characterization remains cost-prohibitive across the human proteome.
+Massively parallel next-generation sequencing (NGS) has identified millions of non-synonymous single-nucleotide variants (SNVs) across the human genome. However, a large fraction of discovered missense variants remain classified as Variants of Uncertain Significance (VUS), limiting their clinical utility in diagnostics and therapeutic selection \cite{landrum2018}. While deep mutational scanning (DMS) assays provide experimental functional measurements, proteome-wide characterization remains resource-intensive.
 
-To address this gap, in silico variant effect predictors such as SIFT, PolyPhen-2, and REVEL have been widely adopted. Nonetheless, supervised predictors frequently exhibit circularity bias due to overlapping training sets and test archives, inflating reported performance on benchmark datasets. Recent paradigms in biological foundation models, exemplified by ESM-1v \cite{meier2021} and AlphaMissense \cite{cheng2023}, demonstrate that self-supervised masked language models trained on evolutionary protein sequences (e.g., UniRef50) capture deep structural constraints and mutational fitness landscapes without supervised labels.
+To address this gap, in silico variant effect predictors such as SIFT \cite{ng2003}, PolyPhen-2 \cite{adzhubei2010}, and REVEL \cite{ioannidis2016} have been widely adopted. Nonetheless, supervised predictors can exhibit circularity and type-1/type-2 data leakage when evaluation archives overlap with training sets. Recent protein modeling approaches—including zero-shot masked language models such as ESM-1v \cite{meier2021} and structure-informed predictors such as AlphaMissense \cite{cheng2023}, which combines AlphaFold-derived structural representations and evolutionary profiles with weak fine-tuning on primate and human population-frequency data—demonstrate that evolutionary sequence context captures biophysical mutational constraints without relying directly on clinical database labels.
 
-Despite these theoretical advances, integrating large foundation models into real-world clinical pipelines remains impeded by software complexity, high latency, and lack of standardized RESTful microservice architectures. Here, we present \textbf{VariantLLM}, a complete, lightweight, and deployment-ready computational genomics platform for zero-shot variant effect scoring.
+However, integrating protein language models into reproducible workflows still requires standardized packaging, input windowing, and web-accessible interfaces. Here, we present \textbf{VariantLLM}, a lightweight, open-source computational genomics package and microservice for zero-shot variant effect scoring.
 
 \section{System Architecture and Methods}
 
 \subsection{Evolutionary Foundation Backbone}
-VariantLLM utilizes the pre-trained transformer foundation model $\text{ESM-2}$ (\texttt{facebook/esm2\_t6\_8M\_UR50D}), featuring a 6-layer multi-head self-attention architecture with Rotary Position Embeddings (RoPE) pre-trained across tens of millions of natural protein sequences \cite{lin2023}.
+VariantLLM uses the pre-trained $\text{ESM-2}$ protein language model (\texttt{facebook/esm2\_t6\_8M\_UR50D}), a 6-layer multi-head self-attention transformer with Rotary Position Embeddings (RoPE) pre-trained with masked language modeling across UniRef50 protein sequences \cite{lin2023}. Because ESM-2 enforces a 1,024-token context limit (1,022 amino acids plus \texttt{<cls>} and \texttt{<eos>} tokens), sequences exceeding 1,022 residues are automatically centered around the mutated residue coordinate before tokenization.
 
 \subsection{Masked-Marginal Log-Likelihood Ratio ($\Delta\text{LLR}$)}
-Given a reference (wildtype) sequence $X = (x_1, x_2, \dots, x_L)$ and a mutant sequence containing an amino acid substitution $x_i \to x'_i$ at coordinate $i$, VariantLLM extracts the contextual log-probability distribution at the mutated position:
-
+Given a reference (wildtype) amino acid sequence $X = (x_1, x_2, \dots, x_L)$ and a mutant sequence differing by a substitution $x_i \to x'_i$ at coordinate $i$, VariantLLM masks position $i$ with the \texttt{<mask>} token to form $X_{-i} = (x_1, \dots, x_{i-1}, \texttt{<mask>}, x_{i+1}, \dots, x_L)$ and computes:
 \begin{equation}
 \Delta \text{LLR}(X, x_i \to x'_i) = \log P(x_i \mid X_{-i}) - \log P(x'_i \mid X_{-i})
 \end{equation}
+where $P(x_i \mid X_{-i})$ is the conditional probability assigned by the masked language modeling head to residue $x_i$ given $X_{-i}$ \cite{meier2021}. A positive $\Delta\text{LLR}$ indicates that the evolutionary model favors the wildtype residue over the substitution.
 
-where $P(x_i \mid X_{-i})$ represents the marginal conditional probability assigned by the transformer self-attention layers to residue $x_i$ given the surrounding context $X_{-i}$. A positive $\Delta\text{LLR}$ reflects an evolutionary fitness penalty, indicating that natural selection favors the wildtype residue.
-
-The calibrated pathogenicity risk score $P_{\text{path}}$ is computed via a sigmoid transfer function:
+A normalized heuristic risk score $P_{\text{path}}$ is computed via a monotonic sigmoid transfer function:
 \begin{equation}
 P_{\text{path}} = \sigma\left(\frac{\Delta\text{LLR} - \tau}{\gamma}\right) = \frac{1}{1 + e^{-(\Delta\text{LLR} - \tau)/\gamma}}
 \end{equation}
-where $\tau = 1.5$ and $\gamma = 2.0$ are empirically calibrated parameters. Mutations with $\Delta\text{LLR} \ge 1.5$ or $P_{\text{path}} \ge 0.50$ are classified as \textit{Pathogenic / Deleterious}, whereas substitutions with $\Delta\text{LLR} < 1.5$ are annotated as \textit{Benign / Tolerated}.
+using fixed package defaults $\tau = 1.5$ and $\gamma = 2.0$ (not fitted to any evaluation benchmark). Because $\sigma(\cdot)$ is strictly monotone, the threshold $P_{\text{path}} \ge 0.50$ is identical to $\Delta\text{LLR} \ge 1.5$: substitutions meeting $\Delta\text{LLR} \ge 1.5$ are flagged as \textit{Pathogenic / Deleterious}, and those with $\Delta\text{LLR} < 1.5$ as \textit{Benign / Tolerated}.
 
 \subsection{Residue Evolutionary Entropy}
-To assess regional mutational tolerance, VariantLLM calculates the Shannon entropy $H(i)$ at position $i$:
+To quantify local mutational tolerance at the masked position $i$, VariantLLM computes the Shannon entropy $H(i)$ using the natural logarithm ($\ln$) over probabilities re-normalized across the 20 canonical amino acids $\mathcal{A}$:
 \begin{equation}
-H(i) = -\sum_{a \in \mathcal{A}} P(x_i = a \mid X_{-i}) \log P(x_i = a \mid X_{-i})
+H(i) = -\sum_{a \in \mathcal{A}} P(x_i = a \mid X_{-i}) \ln P(x_i = a \mid X_{-i})
 \end{equation}
-where $\mathcal{A}$ is the 20-amino acid vocabulary. Low entropy ($H(i) \to 0$) indicates strict evolutionary conservation.
+where low entropy ($H(i) \to 0$) reflects strong evolutionary conservation, bounded above by $\ln(20) \approx 2.996$.
 
 \section{Software Implementation}
 
 \subsection{REST API Microservice}
-VariantLLM exposes a high-throughput REST API constructed with FastAPI, enforcing strict Pydantic data schemas. Key endpoints include:
+VariantLLM exposes a REST API built with FastAPI and Pydantic validation schemas:
 \begin{itemize}
-    \item \texttt{GET /health}: Diagnostics, device status, and model metadata.
-    \item \texttt{POST /predict/variant}: High-throughput synchronous prediction accepting wildtype sequence, mutant sequence, gene identifier, and HGVS nomenclature.
+    \item \texttt{GET /health}: Device status, service metadata, and loaded backbone identifier.
+    \item \texttt{POST /predict/variant}: Synchronous scoring endpoint accepting wildtype sequence, mutant sequence, gene symbol, and HGVS annotation.
 \end{itemize}
 
-\subsection{Interactive Multi-Tab Web Interface}
-A cloud-native web dashboard built with Gradio and Streamlit is hosted on Hugging Face Spaces with dynamic ZeroGPU hardware acceleration, providing live single-variant diagnostics, batch evaluation suites, and mathematical documentation.
+\subsection{Interactive Web Interfaces}
+A web dashboard built with Gradio is hosted on Hugging Face Spaces (compatible with dynamic ZeroGPU acceleration via \texttt{@spaces.GPU}), providing single-variant diagnostics, live ClinVar batch evaluation, and score breakdowns. A separate Streamlit interface is also included in the repository for local or container-based execution.
 
 \section{Results and Clinical Benchmarking}
 
 \begin{table*}[t]
 \centering
-\caption{Empirical Validation of VariantLLM on ClinVar Multi-Disease Benchmark with Non-Synonymous Missense Controls.}
+\caption{Empirical Validation of VariantLLM ($\Delta\text{LLR} \ge 1.5$ Cutoff) on 34 Verified NCBI ClinVar Missense Variants Mapped to Canonical UniProt Sequences.}
 \label{tab:benchmarks}
-\small
-\begin{tabular}{llcccc}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llclccr}
 \toprule
-\textbf{Target Gene} & \textbf{Clinical Phenotype} & \textbf{Variant Change} & \textbf{Ground Truth} & \textbf{$\Delta\text{LLR}$ Score} & \textbf{Prediction} \\
+\textbf{Gene} & \textbf{Variant} & \textbf{ClinVar ID} & \textbf{ClinVar Classification} & \textbf{$\Delta\text{LLR}$} & \textbf{Predicted} & \textbf{Outcome} \\
 \midrule
-\textit{TP53} & Li-Fraumeni / Solid Tumors & p.Arg175His & Pathogenic & $+4.225$ & Pathogenic (PASS) \\
-\textit{TP53} & DNA-Binding Hotspot & p.Arg273His & Pathogenic & $+4.146$ & Pathogenic (PASS) \\
-\textit{TP53} & Population Polymorphism (rs1800371) & p.Pro47Ser & Benign & $+3.290$ & Pathogenic (VUS) \\
-\textit{EGFR} & NSCLC Lung Adenocarcinoma & p.Leu858Arg & Pathogenic & $+8.099$ & Pathogenic (PASS) \\
-\textit{EGFR} & NSCLC Drug Resistance & p.Thr790Met & Pathogenic & $+0.498$ & Benign (Subtle) \\
-\textit{EGFR} & Benign Missense Control & p.Gln787His & Benign & $+2.194$ & Pathogenic (VUS) \\
-\textit{KRAS} & Pancreatic Ductal Adenocarcinoma & p.Gly12Asp & Pathogenic & $+4.073$ & Pathogenic (PASS) \\
-\textit{KRAS} & Benign Polymorphic Control & p.Ala59Val & Benign & $+5.671$ & Pathogenic (VUS) \\
-\textit{BRAF} & Cutaneous Melanoma & p.Val600Glu & Pathogenic & $+3.633$ & Pathogenic (PASS) \\
-\textit{BRAF} & Benign Polymorphic Control & p.Gly643Ala & Benign & $+2.891$ & Pathogenic (VUS) \\
-\textit{BRCA1} & Hereditary Breast/Ovarian Cancer & p.Cys61Gly & Pathogenic & $+10.618$ & Pathogenic (PASS) \\
-\textit{BRCA1} & Benign Missense Control & p.Lys45Arg & Benign & $+2.492$ & Pathogenic (VUS) \\
-\textit{PTEN} & Cowden Syndrome / Glioblastoma & p.Arg130Gly & Pathogenic & $+10.042$ & Pathogenic (PASS) \\
-\textit{PTEN} & Benign Polymorphism Control & p.Val158Ile & Benign & $+3.612$ & Pathogenic (VUS) \\
-\textit{SOD1} & Amyotrophic Lateral Sclerosis (ALS) & p.Ala4Val & Pathogenic & $+3.893$ & Pathogenic (PASS) \\
-\textit{SOD1} & Benign Polymorphic Control & p.Glu133Asp & Benign & $+0.000$ & Benign (PASS) \\
-\textit{CFTR} & Cystic Fibrosis & p.Gly551Asp & Pathogenic & $+5.530$ & Pathogenic (PASS) \\
-\textit{CFTR} & High-Frequency Polymorphism (rs1800086) & p.Met470Val & Benign & $+2.646$ & Pathogenic (VUS) \\
+\textit{TP53} & p.Val147Gly & VCV003602769 & Pathogenic/Likely pathogenic & $+0.750$ & Benign & FN \\
+\textit{TP53} & p.Arg175His & VCV000012374 & Pathogenic & $+0.698$ & Benign & FN \\
+\textit{TP53} & p.Arg273His & VCV000012366 & Pathogenic & $+1.048$ & Benign & FN \\
+\textit{TP53} & p.Pro47Ser & VCV000043588 & Benign & $+0.036$ & Benign & TN \\
+\textit{TP53} & p.Asp48Gly & VCV002795844 & Likely benign & $+1.105$ & Benign & TN \\
+\textit{TP53} & p.Leu111Val & VCV001730178 & Likely benign & $+0.140$ & Benign & TN \\
+\textit{EGFR} & p.Ile646Phe & VCV002445337 & Likely pathogenic & $+1.490$ & Benign & FN \\
+\textit{EGFR} & p.Asn444Asp & VCV005035751 & Likely benign & $+1.128$ & Benign & TN \\
+\textit{EGFR} & p.Arg521Lys & VCV000134021 & Benign/Likely benign & $-0.391$ & Benign & TN \\
+\textit{KRAS} & p.Gly12Asp & VCV000012582 & Pathogenic/Likely pathogenic & $+1.733$ & Pathogenic & TP \\
+\textit{KRAS} & p.Leu53Trp & VCV003775823 & Likely pathogenic & $+6.137$ & Pathogenic & TP \\
+\textit{KRAS} & p.Arg68Ser & VCV004698285 & Pathogenic/Likely pathogenic & $+2.047$ & Pathogenic & TP \\
+\textit{BRAF} & p.Trp531Arg & VCV001685577 & Pathogenic/Likely pathogenic & $+3.616$ & Pathogenic & TP \\
+\textit{BRAF} & p.Asp565Glu & VCV002769805 & Likely pathogenic & $-1.304$ & Benign & FN \\
+\textit{BRAF} & p.Met117Val & VCV002148718 & Likely benign & $-1.174$ & Benign & TN \\
+\textit{BRAF} & p.Thr313Ala & VCV004867678 & Likely benign & $-0.749$ & Benign & TN \\
+\textit{BRCA1} & p.Cys61Gly & VCV000017661 & Pathogenic & $+9.156$ & Pathogenic & TP \\
+\textit{BRCA1} & p.Gln356Arg & VCV000041803 & Benign & $+0.119$ & Benign & TN \\
+\textit{BRCA1} & p.Gly834Arg & VCV004828051 & Likely benign & $+0.230$ & Benign & TN \\
+\textit{BRCA1} & p.Pro871Leu & VCV003729359 & Likely benign & $-0.313$ & Benign & TN \\
+\textit{PTEN} & p.Arg15Ile & VCV004530405 & Likely pathogenic & $-0.418$ & Benign & FN \\
+\textit{PTEN} & p.Arg130Gly & VCV000375958 & Pathogenic & $+10.125$ & Pathogenic & TP \\
+\textit{PTEN} & p.Tyr155Asp & VCV004880001 & Likely pathogenic & $+4.059$ & Pathogenic & TP \\
+\textit{PTEN} & p.Asp107Asn & VCV004880008 & Likely benign & $+0.200$ & Benign & TN \\
+\textit{PTEN} & p.Arg161Lys & VCV004880003 & Likely benign & $-0.759$ & Benign & TN \\
+\textit{SOD1} & p.Ala5Val & VCV000014763 & Pathogenic & $-0.150$ & Benign & FN \\
+\textit{SOD1} & p.Gly94Ser & VCV002634277 & Pathogenic & $+0.922$ & Benign & FN \\
+\textit{SOD1} & p.Gly148Ala & VCV003602194 & Likely pathogenic & $+0.145$ & Benign & FN \\
+\textit{CFTR} & p.Pro67Ser & VCV004818493 & Likely pathogenic & $-0.505$ & Benign & FN \\
+\textit{CFTR} & p.Gly551Asp & VCV000007120 & Pathogenic & $+7.049$ & Pathogenic & TP \\
+\textit{CFTR} & p.Tyr1073Cys & VCV003381026 & Likely pathogenic & $+2.319$ & Pathogenic & TP \\
+\textit{CFTR} & p.Ile328Leu & VCV005034459 & Likely benign & $-0.359$ & Benign & TN \\
+\textit{CFTR} & p.Val470Met & VCV000007130 & Benign/Likely benign & $-0.030$ & Benign & TN \\
+\textit{CFTR} & p.Val1447Leu & VCV004868819 & Likely benign & $-0.635$ & Benign & TN \\
 \bottomrule
 \end{tabular}
 \end{table*}
 
-VariantLLM was evaluated on a multi-disease clinical cohort curated from NCBI ClinVar across 18 validated variants (10 pathogenic mutations and 8 non-synonymous clinical missense controls) spanning 8 major disease-associated human genes (Table~\ref{tab:benchmarks}). Unlike initial exploratory cohorts that employed synonymous substitutions, this gold-standard benchmark introduces genuine amino-acid substitutions for all controls to rigorously assess zero-shot likelihood landscape discrimination.
+VariantLLM was evaluated on 34 non-conflicting germline missense variants retrieved from NCBI ClinVar (19 Pathogenic/Likely pathogenic and 15 Benign/Likely benign) mapped to canonical reviewed human UniProt sequences across 8 disease-associated genes: \textit{TP53} (P04637), \textit{EGFR} (P00533), \textit{KRAS} (P01116), \textit{BRAF} (P15056), \textit{BRCA1} (P38398), \textit{PTEN} (P60484), \textit{SOD1} (P00441), and \textit{CFTR} (P13569) (Table~\ref{tab:benchmarks}).
 
-Overall calibrated performance metrics:
+Benchmark performance metrics:
 \begin{itemize}
-    \item \textbf{Area Under ROC Curve (ROC-AUC)}: \textbf{0.8375}
-    \item \textbf{Area Under Precision-Recall Curve (PR-AUC)}: \textbf{0.8743}
-    \item \textbf{Pathogenic Sensitivity / Recall}: \textbf{90.00\%} (9 of 10 clinical drivers identified)
-    \item \textbf{F1-Score}: \textbf{0.6923}
-    \item \textbf{Continuous Ranking}: Robust zero-shot separation between severe pathogenic disruption ($\Delta\text{LLR}$ up to $+10.62$) and baseline mutational variation
+    \item \textbf{ROC-AUC}: \textbf{0.8000} (95\% bootstrap CI: $[0.6286, 0.9439]$, 2,000 resamples)
+    \item \textbf{PR-AUC}: \textbf{0.8783} (95\% bootstrap CI: $[0.7436, 0.9670]$)
+    \item \textbf{At fixed default threshold ($\Delta\text{LLR} \ge 1.5$)}: Accuracy \textbf{70.59\%}, Sensitivity/Recall \textbf{47.37\%} (9/19), Specificity \textbf{100.00\%} (15/15), Precision \textbf{100.00\%} (9/9), F1-Score \textbf{0.6429}, MCC \textbf{0.5331} ($\text{TP}=9, \text{FP}=0, \text{FN}=10, \text{TN}=15$).
+    \item \textbf{Threshold sensitivity ($\Delta\text{LLR} \ge 0.0$)}: Accuracy \textbf{67.65\%}, Sensitivity \textbf{78.95\%} (15/19), Specificity \textbf{53.33\%} (8/15), Precision \textbf{68.18\%}, F1-Score \textbf{0.7317}, MCC \textbf{0.3354} ($\text{TP}=15, \text{FP}=7, \text{FN}=4, \text{TN}=8$).
 \end{itemize}
 
-\section{Conclusion}
-VariantLLM provides an open-source, mathematically grounded foundation AI platform for zero-shot clinical variant effect prediction. By combining transformer representation learning with lightweight microservice engineering, VariantLLM offers an accessible, circularity-free tool for computational genomics and translational medicine.
+While continuous $\Delta\text{LLR}$ ranking is informative across disease genes, the fixed $\tau = 1.5$ cutoff is overly conservative under true masked-marginal scoring with an 8M-parameter backbone, missing 10 of 19 pathogenic variants (including \textit{TP53} p.Arg175His and \textit{SOD1} p.Ala5Val) even while rejecting all 15 benign controls.
 
+\section{Limitations and Intended Use}
+Several limitations constrain the current release:
+\begin{enumerate}
+    \item \textbf{Small evaluation cohort:} The benchmark comprises 34 ClinVar variants across 8 genes, resulting in wide confidence intervals for AUC estimates. Large-scale evaluation against thousands of ClinVar or deep mutational scanning variants is needed.
+    \item \textbf{Backbone capacity:} Using the smallest ESM-2 checkpoint (\texttt{8M} parameters) limits sensitivity to subtle biophysical or oncogenic perturbations compared with larger protein language models (e.g., 650M ESM-2 or ESM-1v).
+    \item \textbf{Sequence length constraint:} ESM-2 accepts at most 1,022 residues per forward pass, requiring centered local windowing for longer proteins such as \textit{EGFR} (1,210 aa), \textit{CFTR} (1,480 aa), and \textit{BRCA1} (1,863 aa), which discards distal structural context.
+    \item \textbf{No baseline tool comparison or held-out calibration:} External predictors (SIFT, PolyPhen-2, REVEL, ESM-1v) were not executed on this cohort, and $\tau = 1.5$ remains a heuristic prior rather than a clinical threshold calibrated on an independent validation split.
+    \item \textbf{Research use only:} VariantLLM is a computational research tool and is not validated or approved for clinical diagnostics, variant sign-out, or patient care.
+\end{enumerate}
+
+\section{Conclusion}
+VariantLLM provides an open-source software package, REST microservice, and web interface for zero-shot masked-marginal variant scoring using ESM-2. Evaluated transparently on 34 ClinVar-verified missense variants, continuous scoring achieves an ROC-AUC of 0.8000 and PR-AUC of 0.8783 while highlighting the sensitivity trade-offs of compact 8M-parameter protein language models and fixed scoring thresholds.
+
+\bibliographystyle{unsrt}
 \begin{thebibliography}{99}
 \bibitem{landrum2018} Landrum, M. J., et al. (2018). ClinVar: improving access to variant interpretations and supporting evidence. \textit{Nucleic Acids Research}, 46(D1), D1062--D1067.
+\bibitem{ng2003} Ng, P. C., \& Henikoff, S. (2003). SIFT: Predicting amino acid changes that affect protein function. \textit{Nucleic Acids Research}, 31(13), 3812--3814.
+\bibitem{adzhubei2010} Adzhubei, I. A., et al. (2010). A method and server for predicting damaging missense mutations. \textit{Nature Methods}, 7(4), 248--249.
+\bibitem{ioannidis2016} Ioannidis, N. M., et al. (2016). REVEL: An ensemble method for predicting the pathogenicity of rare missense variants. \textit{The American Journal of Human Genetics}, 99(4), 877--885.
 \bibitem{meier2021} Meier, J., et al. (2021). Language models enable zero-shot prediction of the effects of mutations on protein function. \textit{NeurIPS}, 34, 29287--29303.
 \bibitem{cheng2023} Cheng, J., et al. (2023). Accurate proteome-wide missense variant effect prediction with AlphaMissense. \textit{Science}, 381(6664), eadg7492.
 \bibitem{lin2023} Lin, Z., et al. (2023). Evolutionary-scale prediction of atomic-level protein structure with a language model. \textit{Science}, 379(6637), 1123--1130.

@@ -1,14 +1,23 @@
 import os
 import sys
 
-# Add src to python path for seamless execution on Hugging Face Spaces
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "src")))
+# Add repo root and src to python path for seamless execution on Hugging Face Spaces
+REPO_ROOT = os.path.abspath(os.path.dirname(__file__))
+sys.path.insert(0, os.path.join(REPO_ROOT, "src"))
+sys.path.insert(0, REPO_ROOT)
 
 import gradio as gr
 import pandas as pd
 import numpy as np
 import torch
-from sklearn.metrics import roc_auc_score, average_precision_score
+from sklearn.metrics import (
+    roc_auc_score,
+    average_precision_score,
+    precision_score,
+    recall_score,
+    f1_score,
+    confusion_matrix,
+)
 
 try:
     import spaces
@@ -17,52 +26,25 @@ except ImportError:
     has_spaces = False
 
 from variantllm.inference.scorer import ZeroShotVariantScorer
+from data.curate_clinvar_benchmark import CLINICAL_VARIANTS
 
 # Load Foundation Model
 scorer = ZeroShotVariantScorer(model_name="facebook/esm2_t6_8M_UR50D")
 
-PRESETS = {
-    "TP53 p.Arg175His (Cancer Driver - Pathogenic)": (
-        "TP53", "p.Arg175His",
-        "MEEPQSDPSVEPPLSQETFSDLWKLLPENNVLSPLPSQAMDDLMLSPDDIEQWFTEDPGPDEAPRMPEAAPPVAPAPAAPTPAAPAPAPSWPLSSSVPSQKTYQGSYGFRLGFLHSGTAKSVTCTYSPALNKMFCQLAKTCPVQLWVDSTPPPGTRVRAMAIYKQSQHMTEVVRRCPHHERCSDSD",
-        "MEEPQSDPSVEPPLSQETFSDLWKLLPENNVLSPLPSQAMDDLMLSPDDIEQWFTEDPGPDEAPRMPEAAPPVAPAPAAPTPAAPAPAPSWPLSSSVPSQKTYQGSYGFRLGFLHSGTAKSVTCTYSPALNKMFCQLAKTCPVQLWVDSTPPPGTHVRAMAIYKQSQHMTEVVRRCPHHERCSDSD"
-    ),
-    "TP53 p.Arg273His (Hotspot Driver - Pathogenic)": (
-        "TP53", "p.Arg273His",
-        "MEEPQSDPSVEPPLSQETFSDLWKLLPENNVLSPLPSQAMDDLMLSPDDIEQWFTEDPGPDEAPRMPEAAPPVAPAPAAPTPAAPAPAPSWPLSSSVPSQKTYQGSYGFRLGFLHSGTAKSVTCTYSPALNKMFCQLAKTCPVQLWVDSTPPPGTRVRAMAIYKQSQHMTEVVRRCPHHERCSDSD",
-        "MEEPQSDPSVEPPLSQETFSDLWKLLPENNVLSPLPSQAMDDLMLSPDDIEQWFTEDPGPDEAPRMPEAAPPVAPAPAAPTPAAPAPAPSWPLSSSVPSQKTYQGSYGFRLGFLHSGTAKSVTCTYSPALNKMFCQLAKTCPVQLWVDSTPPPGTRVHAMAIYKQSQHMTEVVRRCPHHERCSDSD"
-    ),
-    "TP53 p.Pro47Ser (Population Polymorphism - Benign)": (
-        "TP53", "p.Pro47Ser",
-        "MEEPQSDPSVEPPLSQETFSDLWKLLPENNVLSPLPSQAMDDLMLSPDDIEQWFTEDPGPDEAPRMPEAAPPVAPAPAAPTPAAPAPAPSWPLSSSVPSQKTYQGSYGFRLGFLHSGTAKSVTCTYSPALNKMFCQLAKTCPVQLWVDSTPPPGTRVRAMAIYKQSQHMTEVVRRCPHHERCSDSD",
-        "MEEPQSDPSVEPPLSQETFSDLWKLLPENNVLSPLPSQAMDDLMLSSDDIEQWFTEDPGPDEAPRMPEAAPPVAPAPAAPTPAAPAPAPSWPLSSSVPSQKTYQGSYGFRLGFLHSGTAKSVTCTYSPALNKMFCQLAKTCPVQLWVDSTPPPGTRVRAMAIYKQSQHMTEVVRRCPHHERCSDSD"
-    ),
-    "EGFR p.Leu858Arg (NSCLC Driver - Pathogenic)": (
-        "EGFR", "p.Leu858Arg",
-        "LKVLGSGAFGTVYKGLWIPEGEKVKIPVAIKELREATSPKANKEILDEAYVMASVDNPHVCRLLGICLTSTVQLITQLMPFGCLLDYVREHKDNIGSQYLLNWCVQIAKGMNYLEDRRLVHRDLAARNVLVKTPQHVKITDFGLAKLLGAEEKEYHAEGGKVPIKWMALESILHRIYTHQSDVWSY",
-        "LKVLGSGAFGTVYKGLWIPEGEKVKIPVAIKELREATSPKANKEILDEAYVMASVDNPHVCRLLGICLTSTVQLITQLMPFGCLLDYVREHKDNIGSQYLLNWCVQIAKGMNYLEDRRLVHRDLAARNVLVKTPQHVKITDFGRAKLLGAEEKEYHAEGGKVPIKWMALESILHRIYTHQSDVWSY"
-    ),
-    "BRAF p.Val600Glu (Melanoma Driver - Pathogenic)": (
-        "BRAF", "p.Val600Glu",
-        "LIDIWEIPDGQGQMILGKDVSSAKAVSEKGLRLIQGQTLSLKIDSTGLLLRSLSVTVFDLHRWGRDVQGDFVFYTAVVKVTKLGDFGLATVKSRWSGSHQFEQLSGSILWMAPEVIRMQDKNPYSFQSDVYAFGIVLYELMTGQLPYSNINNRDQIIFMVGRGYLSPDLSKVRSNCPKAMKRLMAECLKKKRDERPLFPQ",
-        "LIDIWEIPDGQGQMILGKDVSSAKAVSEKGLRLIQGQTLSLKIDSTGLLLRSLSVTVFDLHRWGRDVQGDFVFYTAVVKVTKLGDFGLATEKSRWSGSHQFEQLSGSILWMAPEVIRMQDKNPYSFQSDVYAFGIVLYELMTGQLPYSNINNRDQIIFMVGRGYLSPDLSKVRSNCPKAMKRLMAECLKKKRDERPLFPQ"
-    ),
-    "KRAS p.Gly12Asp (Pancreatic Driver - Pathogenic)": (
-        "KRAS", "p.Gly12Asp",
-        "MTEYKLVVVGAGGVGKSALTIQLIQNHFVDEYDPTIEDSYRKQVVIDGETCLLDILDTAGQEEYSAMRDQYMRTGEGFLCVFAINNTKSFEDIHHYREQIKRVKDSEDVPMVLVGNKCDLPSRTVDTKQAQDLARSYGIPFIETSAKTRQRVEDAFYTLVREIRQYRLKKISKEEKTPGCVKIKKCIIM",
-        "MTEYKLVVVGADGVGKSALTIQLIQNHFVDEYDPTIEDSYRKQVVIDGETCLLDILDTAGQEEYSAMRDQYMRTGEGFLCVFAINNTKSFEDIHHYREQIKRVKDSEDVPMVLVGNKCDLPSRTVDTKQAQDLARSYGIPFIETSAKTRQRVEDAFYTLVREIRQYRLKKISKEEKTPGCVKIKKCIIM"
-    ),
-    "KRAS p.Ala59Val (Polymorphism Control - Benign)": (
-        "KRAS", "p.Ala59Val",
-        "MTEYKLVVVGAGGVGKSALTIQLIQNHFVDEYDPTIEDSYRKQVVIDGETCLLDILDTAGQEEYSAMRDQYMRTGEGFLCVFAINNTKSFEDIHHYREQIKRVKDSEDVPMVLVGNKCDLPSRTVDTKQAQDLARSYGIPFIETSAKTRQRVEDAFYTLVREIRQYRLKKISKEEKTPGCVKIKKCIIM",
-        "MTEYKLVVVGAGGVGKSALTIQLIQNHFVDEYDPTIEDSYRKQVVIDGETCLLDILDTVGQEEYSAMRDQYMRTGEGFLCVFAINNTKSFEDIHHYREQIKRVKDSEDVPMVLVGNKCDLPSRTVDTKQAQDLARSYGIPFIETSAKTRQRVEDAFYTLVREIRQYRLKKISKEEKTPGCVKIKKCIIM"
-    ),
-    "BRCA1 p.Cys61Gly (Breast Cancer - Pathogenic)": (
-        "BRCA1", "p.Cys61Gly",
-        "MDLSALRVEEVQNVINAMQKILECPICLELIKEPVSTKCDHIFCKFCMLKLLNQKKGPSQCPLCKNDITKRSLQESTRFSQLVEELLKIICAFQLDTGLEYANSYNFAKKENNSPEHLKDEVSIIQSMGYRNRAKRLLQSEPENPSLQETSLSVQLSNLGTVRTLRTKQRIQPQKTSVYIELGSDS",
-        "MDLSALRVEEVQNVINAMQKILECPIGLELIKEPVSTKCDHIFCKFCMLKLLNQKKGPSQCPLCKNDITKRSLQESTRFSQLVEELLKIICAFQLDTGLEYANSYNFAKKENNSPEHLKDEVSIIQSMGYRNRAKRLLQSEPENPSLQETSLSVQLSNLGTVRTLRTKQRIQPQKTSVYIELGSDS"
+PRESETS = {}
+for item in CLINICAL_VARIANTS:
+    short_sig = "Pathogenic" if item["label"] == 1 else "Benign"
+    label_key = f"{item['gene']} {item['protein_change']} ({item['clinvar_accession']} - {short_sig})"
+    PRESETS[label_key] = (
+        item["gene"],
+        item["protein_change"],
+        item["wt_seq"],
+        item["mut_seq"],
+        item["clinvar_accession"],
+        item["clinical_significance"],
     )
-}
+
+DEFAULT_PRESET = next(iter(PRESETS.keys()))
 
 def _predict_single(gene, anno, wt_seq, mut_seq):
     if not wt_seq or not mut_seq or len(wt_seq) < 3 or len(mut_seq) < 3:
@@ -104,32 +86,50 @@ def _evaluate_all():
     rows = []
     y_true = []
     y_scores = []
+    y_pred = []
     for k, v in PRESETS.items():
-        gene, anno, wt, mut = v
+        gene, anno, wt, mut, acc_id, clin_sig = v
         res = scorer.score_sequence_pair(wt, mut)
-        expected = "Benign" if "Benign" in k else "Pathogenic"
-        y_true.append(0 if expected == "Benign" else 1)
-        y_scores.append(res["pathogenicity_prob"])
-        correct = (expected in res["prediction"])
+        true_lbl = 0 if "Benign" in k else 1
+        pred_lbl = 1 if res["zero_shot_llr_score"] >= 1.5 else 0
+        y_true.append(true_lbl)
+        y_scores.append(res["zero_shot_llr_score"])
+        y_pred.append(pred_lbl)
+        outcome = (
+            "TP" if true_lbl == 1 and pred_lbl == 1
+            else "FP" if true_lbl == 0 and pred_lbl == 1
+            else "FN" if true_lbl == 1 and pred_lbl == 0
+            else "TN"
+        )
         rows.append({
             "Gene": gene,
             "Annotation": anno,
-            "ClinVar Label": expected,
+            "ClinVar Accession": acc_id,
+            "ClinVar Label": clin_sig,
             "Predicted": res["prediction"],
+            "Outcome": outcome,
             "Delta LLR Score": res["zero_shot_llr_score"],
             "Pathogenicity Prob": f"{res['pathogenicity_prob']:.2%}",
-            "Validation Status": "PASS" if correct else "FAIL"
         })
     df_all = pd.DataFrame(rows)
-    acc = (df_all["Validation Status"] == "PASS").mean() * 100
-    roc_auc = roc_auc_score(y_true, y_scores)
-    pr_auc = average_precision_score(y_true, y_scores)
-    metrics_summary = f"### ClinVar Preset Subset Summary ({len(rows)} Variants)\n" \
-                      f"- **Subset Classification Accuracy (threshold 0.50):** **{acc:.1f}%**\n" \
-                      f"- **Subset ROC-AUC Score:** **{roc_auc:.4f}**\n" \
-                      f"- **Subset PR-AUC Score:** **{pr_auc:.4f}**\n" \
-                      f"- **Full 18-Variant ClinVar Benchmark:** ROC-AUC **0.8375**, PR-AUC **0.8743** (via `benchmarks/evaluate_clinvar.py`)\n" \
-                      f"- **Foundation Model:** `facebook/esm2_t6_8M_UR50D` (Meta ESM-2 Transformer)"
+    y_true_arr = np.array(y_true)
+    y_scores_arr = np.array(y_scores)
+    y_pred_arr = np.array(y_pred)
+    acc = (y_true_arr == y_pred_arr).mean() * 100
+    roc_auc = roc_auc_score(y_true_arr, y_scores_arr)
+    pr_auc = average_precision_score(y_true_arr, y_scores_arr)
+    rec = recall_score(y_true_arr, y_pred_arr, zero_division=0) * 100
+    prec = precision_score(y_true_arr, y_pred_arr, zero_division=0) * 100
+    f1 = f1_score(y_true_arr, y_pred_arr, zero_division=0)
+    tn, fp, fn, tp = confusion_matrix(y_true_arr, y_pred_arr).ravel()
+    spec = (tn / (tn + fp) * 100) if (tn + fp) > 0 else 0.0
+    metrics_summary = (
+        f"### ClinVar Masked-Marginal Benchmark Summary ({len(rows)} Verified Variants)\n"
+        f"- **ROC-AUC:** **{roc_auc:.4f}** | **PR-AUC:** **{pr_auc:.4f}**\n"
+        f"- **At default $\\Delta\\text{{LLR}} \\ge 1.5$:** Accuracy **{acc:.1f}%**, Sensitivity **{rec:.1f}%**, Specificity **{spec:.1f}%**, Precision **{prec:.1f}%**, F1 **{f1:.4f}**\n"
+        f"- **Confusion Matrix:** `TP={tp}`, `FP={fp}`, `FN={fn}`, `TN={tn}`\n"
+        f"- **Foundation Model:** `facebook/esm2_t6_8M_UR50D` (Meta ESM-2 Transformer, research use only)"
+    )
     return metrics_summary, df_all
 
 if has_spaces:
@@ -141,33 +141,33 @@ else:
 
 def load_preset(choice):
     if choice in PRESETS:
-        g, a, w, m = PRESETS[choice]
+        g, a, w, m, _, _ = PRESETS[choice]
         return g, a, w, m
     return "TP53", "p.Arg175His", "", ""
 
 with gr.Blocks(title="VariantLLM | Clinical Variant Effect Prediction Engine") as demo:
-    gr.Markdown("# VariantLLM: Clinical Variant Effect Prediction Engine")
-    gr.Markdown("Zero-shot evolutionary fitness scoring powered by **Meta ESM-2 Transformer Foundation Model**.")
+    gr.Markdown("# VariantLLM: Variant Effect Prediction Engine")
+    gr.Markdown("Zero-shot masked-marginal evolutionary scoring powered by **Meta ESM-2 (`esm2_t6_8M_UR50D`)**. *For research use only.*")
     
     with gr.Tabs():
         with gr.Tab("Single Variant In Silico Scorer"):
             with gr.Row():
                 with gr.Column(scale=1):
                     preset_dd = gr.Dropdown(
-                        label="Select Validated Clinical Mutation Benchmark",
+                        label="Select Verified ClinVar Missense Variant",
                         choices=list(PRESETS.keys()),
-                        value="TP53 p.Arg175His (Cancer Driver - Pathogenic)"
+                        value=DEFAULT_PRESET
                     )
-                    gene_in = gr.Textbox(label="Gene Identifier", value="TP53")
-                    anno_in = gr.Textbox(label="HGVS Mutation Annotation", value="p.Arg175His")
+                    gene_in = gr.Textbox(label="Gene Identifier", value=PRESETS[DEFAULT_PRESET][0])
+                    anno_in = gr.Textbox(label="HGVS Mutation Annotation", value=PRESETS[DEFAULT_PRESET][1])
                     wt_in = gr.Textbox(
                         label="Reference (Wildtype) Sequence",
-                        value=PRESETS["TP53 p.Arg175His (Cancer Driver - Pathogenic)"][2],
+                        value=PRESETS[DEFAULT_PRESET][2],
                         lines=3
                     )
                     mut_in = gr.Textbox(
                         label="Mutant Sequence",
-                        value=PRESETS["TP53 p.Arg175His (Cancer Driver - Pathogenic)"][3],
+                        value=PRESETS[DEFAULT_PRESET][3],
                         lines=3
                     )
                     predict_btn = gr.Button("Run Foundation Model Scoring", variant="primary")
