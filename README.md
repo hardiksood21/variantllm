@@ -4,7 +4,7 @@
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.0+-ee4c2c.svg)](https://pytorch.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.100+-009688.svg)](https://fastapi.tiangolo.com)
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.22269466.svg)](https://doi.org/10.5281/zenodo.22269466)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24923294.svg)](https://doi.org/10.5281/zenodo.24923294)
 [![Hugging Face Space](https://img.shields.io/badge/%F0%9F%A4%97%20Hugging%20Face-Spaces-yellow)](https://huggingface.co/spaces/hardiksood21/variantllm)
 
 An open-source genomic foundation AI software package designed to estimate the pathogenicity, functional consequence, and zero-shot masked-marginal evolutionary fitness scores of human missense variants powered by **Meta's ESM-2 Protein Language Model** (`facebook/esm2_t6_8M_UR50D`). *(For research use only.)*
@@ -125,7 +125,7 @@ Evaluated with true `<mask>` masked-marginal scoring across **34 verified NCBI C
 If you use **VariantLLM** or its zero-shot scoring engine in your research, please cite our open-access preprint:
 
 > **Sood, H.** (2026). *VariantLLM: An Open-Source Foundation Model Microservice for Zero-Shot Clinical Variant Effect Prediction*. CERN Zenodo.  
-> **DOI:** [10.5281/zenodo.22269466](https://doi.org/10.5281/zenodo.22269466)
+> **DOI:** [10.5281/zenodo.24923294](https://doi.org/10.5281/zenodo.24923294)
 
 ### BibTeX
 ```bibtex
@@ -134,8 +134,8 @@ If you use **VariantLLM** or its zero-shot scoring engine in your research, plea
   title     = {VariantLLM: An Open-Source Foundation Model Microservice for Zero-Shot Clinical Variant Effect Prediction},
   journal   = {Zenodo},
   year      = {2026},
-  doi       = {10.5281/zenodo.22269466},
-  url       = {https://doi.org/10.5281/zenodo.22269466}
+  doi       = {10.5281/zenodo.24923294},
+  url       = {https://doi.org/10.5281/zenodo.24923294}
 }
 ```
 
